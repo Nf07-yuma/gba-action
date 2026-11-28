@@ -52,6 +52,7 @@ static const u8 arena_waves[3][3] = {
 
 void enemies_reset(int full) {
     memset(ents, 0, sizeof(ents));
+    if (arena_x >= 0) music_play(stage_song()); /* ラッシュ中にミスしたらステージ曲に戻す */
     arena_x = -1;
     arena_wave = arena_alive = arena_wait = 0;
     standing_lift = -1;
@@ -523,6 +524,7 @@ static void update_prop(Ent* e) {
             arena_wave = arena_alive = arena_wait = 0;
             game_popup("ENEMY RUSH!");
             sfx_play(SFX_ALARM);
+            if (!game.demo) music_play(SONG_BOSS);
             g_debug.arena = 1;
             ent_free(e, 1);
             return;
@@ -576,6 +578,7 @@ static void arena_update(void) {
         /* 全滅させた: 固定を解除してボーナス */
         arena_x = -1;
         game_popup("RUSH CLEAR! +3000");
+        music_play(stage_song());
         game_add_score(3000);
         sfx_play(SFX_CHECK);
         g_debug.arena = 2;
