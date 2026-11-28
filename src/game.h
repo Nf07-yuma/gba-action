@@ -269,6 +269,7 @@ void sound_init(void);
 void sfx_play(int id);
 void sound_update(void);
 void music_play(int id);
+int stage_song(void); /* 現在のステージの BGM */
 extern u8 bgm_mute;
 void music_set_mute(int on); /* BGM のオン/オフ (ポーズメニュー) */
 int music_current(void); /* 再生中の曲番号 (停止中は -1) */

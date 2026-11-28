@@ -233,15 +233,18 @@ static void intro_message(u32 t) {
     }
 }
 
+/* ステージの BGM */
+int stage_song(void) {
+    static const u8 songs_by_stage[] = {SONG_STAGE, SONG_STAGE2, SONG_FOUNDRY, SONG_HIGHWAY, SONG_FINAL};
+    return songs_by_stage[game.stage < 5 ? game.stage : 0];
+}
+
 static void intro_update(void) {
     if (game.state_t == 1) {
         REG_DISPCNT = DCNT_MODE0 | DCNT_OBJ_1D | DCNT_BG0 | DCNT_BG1 | DCNT_BG2 | DCNT_BG3 | DCNT_OBJ;
         stage_begin(0);
         if (!game.demo) save_reach_stage(game.stage);
-        {
-            static const u8 stage_song[] = {SONG_STAGE, SONG_STAGE2, SONG_FOUNDRY, SONG_HIGHWAY, SONG_FINAL};
-            music_play(stage_song[game.stage < 5 ? game.stage : 0]);
-        }
+        music_play(stage_song());
         char buf[16] = "STAGE 1";
         buf[6] = (char)('1' + game.stage);
         text_put_center(7, buf, BGPAL_HUD_Y);
