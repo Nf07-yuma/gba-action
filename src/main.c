@@ -228,6 +228,8 @@ static void intro_message(u32 t) {
         char buf[32];
         for (int i = 0; i < show; i++) buf[i] = s[i];
         buf[show] = 0;
+        /* ステージ1 の操作説明は A/B 入れ替えに合わせる ("HOLD B TO ...") */
+        if (game.stage == 0 && line == 1 && show > 5) buf[5] = BTN_SLASH_CH;
         text_put(1, 15 + line * 2, buf, line ? BGPAL_HUD : BGPAL_HUD_C);
         if (show < len && (t & 3) == 0 && s[show - 1 >= 0 ? show - 1 : 0] != ' ') sfx_play(SFX_SELECT);
     }
@@ -247,8 +249,8 @@ static void intro_update(void) {
         music_play(stage_song());
         char buf[16] = "STAGE 1";
         buf[6] = (char)('1' + game.stage);
-        text_put_center(7, buf, BGPAL_HUD_Y);
-        text_put_center(9, level.def->name, BGPAL_HUD);
+        text_put_center(6, buf, BGPAL_HUD_Y);
+        text_put_center(8, level.def->name, BGPAL_HUD);
         /* このステージの自己ベスト (タイムと最高ランク) */
         if (!game.demo && game.stage < 5 && (save_best_time[game.stage] || save_rank[game.stage])) {
             text_put(6, 10, "BEST --:--  RANK -", BGPAL_HUD_C);
@@ -300,37 +302,47 @@ static void world_step(void) {
 }
 
 static int pause_cursor;
+/*
+ * ポーズ画面の行割り: 2-15 メニューの枠 (3 見出し / 4 データチップ / 6-14 項目を 1 行おき)
+ *                   17-19 操作のおさらい (A/B 入れ替えに追従)
+ */
+#define PAUSE_ITEMS 5
 static void pause_menu_draw(void) {
-    static const char* items[4] = {"RESUME", "RETRY STAGE", "QUIT TO TITLE", 0};
-    text_fill(8, 6, 14, 10, HUD_TILE_SOLID_DARK, BGPAL_HUD);
-    text_put_center(7, "- PAUSE -", BGPAL_HUD_Y);
-    for (int i = 0; i < 4; i++) {
-        if (!items[i]) {
-            text_put(11, 9 + i * 2, bgm_mute ? "BGM  OFF" : "BGM  ON ", i == pause_cursor ? BGPAL_HUD_C : BGPAL_HUD);
-            if (i == pause_cursor) text_put(9, 9 + i * 2, ">", BGPAL_HUD_Y);
-            else text_fill(9, 9 + i * 2, 1, 1, HUD_TILE_SOLID_DARK, BGPAL_HUD);
-            continue;
-        }
-        if (i == pause_cursor) text_put(9, 9 + i * 2, ">", BGPAL_HUD_Y);
-        else text_fill(9, 9 + i * 2, 1, 1, HUD_TILE_SOLID_DARK, BGPAL_HUD);
-        text_put(11, 9 + i * 2, items[i], i == pause_cursor ? BGPAL_HUD_C : BGPAL_HUD);
-    }
-    bg_dim = 10; /* 背景を暗くして文字を読みやすく */
+    text_fill(5, 2, 20, 14, HUD_TILE_SOLID_DARK, BGPAL_HUD);
+    text_put_center(3, "- PAUSE -", BGPAL_HUD_Y);
     /* このステージで取ったデータチップ */
     if (game.stage_chip_total) {
         char cb[16] = "DATA CHIP 0/0";
         cb[10] = (char)('0' + chip_count(game.stage_chips));
         cb[12] = (char)('0' + game.stage_chip_total);
-        text_put_center(16, cb, chip_count(game.stage_chips) >= game.stage_chip_total ? BGPAL_HUD_Y : BGPAL_HUD_C);
+        text_put_center(4, cb, chip_count(game.stage_chips) >= game.stage_chip_total ? BGPAL_HUD_Y : BGPAL_HUD);
     }
+    for (int i = 0; i < PAUSE_ITEMS; i++) {
+        const char* label = i == 0 ? "RESUME" : i == 1 ? "RETRY STAGE" : i == 2 ? "QUIT TO TITLE"
+                          : i == 3 ? (bgm_mute ? "BGM      OFF" : "BGM      ON ")
+                                   : (btn_swap ? "A/B      SWAP" : "A/B      NORMAL");
+        int y = 6 + i * 2;
+        if (i == pause_cursor) text_put(7, y, ">", BGPAL_HUD_Y);
+        else text_fill(7, y, 1, 1, HUD_TILE_SOLID_DARK, BGPAL_HUD);
+        text_fill(9, y, 15, 1, HUD_TILE_SOLID_DARK, BGPAL_HUD);
+        text_put(9, y, label, i == pause_cursor ? BGPAL_HUD_C : BGPAL_HUD);
+    }
+    bg_dim = 10; /* 背景を暗くして文字を読みやすく */
     /* 操作のおさらい */
-    text_put_center(17, "B SLASH  A JUMP  R DASH", BGPAL_HUD_C);
-    text_put_center(18, "HOLD B: CHARGE SLASH", BGPAL_HUD);
-    text_put_center(19, "DASH + B: DASH SLASH", BGPAL_HUD);
+    char l1[30] = "B SLASH  A JUMP  R DASH";
+    char l2[30] = "HOLD B: CHARGE SLASH";
+    char l3[30] = "DASH + B: DASH SLASH";
+    l1[0] = BTN_SLASH_CH;
+    l1[9] = BTN_JUMP_CH;
+    l2[5] = BTN_SLASH_CH;
+    l3[7] = BTN_SLASH_CH;
+    text_put_center(17, l1, BGPAL_HUD_C);
+    text_put_center(18, l2, BGPAL_HUD);
+    text_put_center(19, l3, BGPAL_HUD);
 }
 
 static void pause_menu_clear(void) {
-    for (int y = 6; y < 20; y++) text_put(0, y, "                              ", BGPAL_HUD);
+    for (int y = 2; y < 20; y++) text_put(0, y, "                              ", BGPAL_HUD);
     bg_dim = 0;
 }
 
@@ -338,6 +350,7 @@ static void play_update(void) {
     if (key_hit(KEY_START)) {
         game_set_state(GS_PAUSE);
         pause_cursor = 0;
+        popup_t = 0; /* ポップアップがメニューに重ならないように消す */
         pause_menu_draw();
         sfx_play(SFX_SELECT);
         music_pause(1);
@@ -354,7 +367,7 @@ static void pause_update(void) {
     draw_world();
     oam_begin(); /* ポーズ中はスプライトを消してメニューを読みやすく */
     if (key_hit(KEY_UP | KEY_DOWN)) {
-        pause_cursor = (pause_cursor + (key_hit(KEY_DOWN) ? 1 : 3)) % 4;
+        pause_cursor = (pause_cursor + (key_hit(KEY_DOWN) ? 1 : PAUSE_ITEMS - 1)) % PAUSE_ITEMS;
         sfx_play(SFX_SELECT);
         pause_menu_draw();
     }
@@ -362,6 +375,14 @@ static void pause_update(void) {
     if (pause_cursor == 3 && key_hit(KEY_A | KEY_LEFT | KEY_RIGHT)) {
         /* BGM のオン/オフ (ポーズ中はそのまま) */
         music_set_mute(!bgm_mute);
+        save_settings();
+        sfx_play(SFX_SELECT);
+        pause_menu_draw();
+        return;
+    }
+    if (pause_cursor == 4 && key_hit(KEY_A | KEY_LEFT | KEY_RIGHT)) {
+        /* A/B (ジャンプと斬り) の入れ替え */
+        btn_swap = !btn_swap;
         save_settings();
         sfx_play(SFX_SELECT);
         pause_menu_draw();
@@ -414,40 +435,42 @@ static void clear_update(void) {
         u32 sec = game.stage_time / 60;
         u32 tbonus = sec < 180 ? (180 - sec) * 20 : 0;
         text_put_center(5, "STAGE CLEAR!", BGPAL_HUD_Y);
-        text_put(7, 8, "TIME", BGPAL_HUD_C);
-        text_time(20, 8, game.stage_time, BGPAL_HUD);
+        /* 行割り: 5 見出し / 7-8 タイム / 10-13 ボーナス / 15 データチップ / 17 ランク */
+        text_put(7, 7, "TIME", BGPAL_HUD_C);
+        text_time(20, 7, game.stage_time, BGPAL_HUD);
         /* ベストタイム (デモでは記録しない) */
         g_debug.best_time = 0;
         u16 prev_best = save_best_time[game.stage < 5 ? game.stage : 0];
         if (!game.demo && save_time_stage(game.stage, game.stage_time)) {
-            text_put(7, 9, prev_best ? "NEW BEST TIME!" : "FIRST CLEAR!", BGPAL_HUD_Y);
+            text_put(7, 8, prev_best ? "NEW BEST TIME!" : "FIRST CLEAR!", BGPAL_HUD_Y);
             g_debug.best_time = 1;
         } else if (prev_best) {
-            text_put(7, 9, "BEST", BGPAL_HUD);
-            text_time(20, 9, prev_best, BGPAL_HUD);
+            text_put(7, 8, "BEST", BGPAL_HUD);
+            text_time(20, 8, prev_best, BGPAL_HUD);
         }
         text_put(7, 10, "TIME BONUS", BGPAL_HUD);
         text_num(20, 10, tbonus, 5, BGPAL_HUD);
-        text_put(7, 12, "CHAIN BONUS", BGPAL_HUD);
-        text_num(20, 12, game.chain_best * 100u, 5, BGPAL_HUD);
-        text_put(7, 14, "LIFE BONUS", BGPAL_HUD);
-        text_num(20, 14, (u32)MAX(0, player.hp) * 200u, 5, BGPAL_HUD);
+        text_put(7, 11, "CHAIN BONUS", BGPAL_HUD);
+        text_num(20, 11, game.chain_best * 100u, 5, BGPAL_HUD);
+        text_put(7, 12, "LIFE BONUS", BGPAL_HUD);
+        text_num(20, 12, (u32)MAX(0, player.hp) * 200u, 5, BGPAL_HUD);
         game_add_score(tbonus + game.chain_best * 100u + (u32)MAX(0, player.hp) * 200u);
         /* ノーダメージ (ミスも被弾もなし) ならボーナス */
         g_debug.nodamage = 0;
         if (game.stage_hurt == 0 && game.stage_deaths == 0) {
-            text_put(7, 15, "NO DAMAGE!", BGPAL_HUD_Y);
-            text_num(20, 15, 5000, 5, BGPAL_HUD_Y);
+            text_put(7, 13, "NO DAMAGE!", BGPAL_HUD_Y);
+            text_num(20, 13, 5000, 5, BGPAL_HUD_Y);
             game_add_score(5000);
             g_debug.nodamage = 1;
         }
         /* データチップ (このプレイで取った数 / ステージの総数) */
         if (game.stage_chip_total) {
-            char buf[20] = "DATA CHIP   0/0";
-            buf[12] = (char)('0' + chip_count(game.stage_chips));
-            buf[14] = (char)('0' + game.stage_chip_total);
-            text_put(7, 18, buf, game.stage_chips ? BGPAL_HUD_C : BGPAL_HUD);
-            if (!game.demo && save_chips_stage(game.stage, game.stage_chips)) text_put(23, 18, "NEW!", BGPAL_HUD_Y);
+            text_put(7, 15, "DATA CHIP", game.stage_chips ? BGPAL_HUD_C : BGPAL_HUD);
+            char buf[4] = "0/0";
+            buf[0] = (char)('0' + chip_count(game.stage_chips));
+            buf[2] = (char)('0' + game.stage_chip_total);
+            text_put(22, 15, buf, game.stage_chips ? BGPAL_HUD_C : BGPAL_HUD);
+            if (!game.demo && save_chips_stage(game.stage, game.stage_chips)) text_put(26, 15, "NEW", BGPAL_HUD_Y);
             game.run_chips = (u8)(game.run_chips + chip_count(game.stage_chips));
         }
         g_debug.clears++;
@@ -461,8 +484,8 @@ static void clear_update(void) {
         int r = pts >= 6 ? 3 : pts >= 4 ? 2 : pts >= 2 ? 1 : 0;
         char buf[12] = "RANK  ?";
         buf[6] = ranks[r];
-        text_put_center(16, buf, r >= 2 ? BGPAL_HUD_Y : BGPAL_HUD);
-        if (!game.demo && save_rank_stage(game.stage, r)) text_put(20, 16, "BEST!", BGPAL_HUD_C);
+        text_put_center(17, buf, r >= 2 ? BGPAL_HUD_Y : BGPAL_HUD);
+        if (!game.demo && save_rank_stage(game.stage, r)) text_put(20, 17, "BEST!", BGPAL_HUD_C);
         sfx_play(r == 3 ? SFX_CHARGE : SFX_CHECK);
         g_debug.rank = (u32)r;
         if (game.stage < 5) game.run_rank[game.stage] = (u8)(r + 1);
@@ -520,6 +543,7 @@ static void debug_publish(void) {
     g_debug.frame = game.frame;
     g_debug.song = (u32)(music_current() & 0xFF);
     g_debug.bgm_mute = bgm_mute;
+    g_debug.btn_swap = btn_swap;
     g_debug.gold = (u32)chips_all_collected();
     g_debug.chips = game.stage_chips | ((u32)game.stage_chip_total << 8);
     g_debug.state = game.state;

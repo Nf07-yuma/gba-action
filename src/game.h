@@ -271,6 +271,12 @@ void sound_update(void);
 void music_play(int id);
 int stage_song(void); /* 現在のステージの BGM */
 extern u8 bgm_mute;
+/* A/B 入れ替え (ゲーム中のジャンプと斬りだけ。メニューの決定は常に A) */
+extern u8 btn_swap;
+#define KEY_JUMP  (btn_swap ? KEY_B : KEY_A)
+#define KEY_SLASH (btn_swap ? KEY_A : KEY_B)
+#define BTN_JUMP_CH  (btn_swap ? 'B' : 'A') /* 画面に出すボタン名 */
+#define BTN_SLASH_CH (btn_swap ? 'A' : 'B')
 void music_set_mute(int on); /* BGM のオン/オフ (ポーズメニュー) */
 int music_current(void); /* 再生中の曲番号 (停止中は -1) */
 void music_stop(void);
@@ -327,6 +333,7 @@ typedef struct {
     u32 gold;         /* 全データチップ収集済み (自機が金色) なら 1 */
     u32 arena;        /* 敵ラッシュ: 0=なし 1=開始 2=全滅させた */
     u32 arenas_cleared; /* 敵ラッシュを突破した回数 */
+    u32 btn_swap;     /* A/B 入れ替え中なら 1 */
 } DebugInfo;
 extern volatile DebugInfo g_debug;
 #define DEBUG_MAGIC 0x48435453u

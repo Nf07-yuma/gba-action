@@ -9,6 +9,7 @@ static u16 pos_lead, pos_bass, pos_drum;
 static u8 tick;
 static u8 paused;
 u8 bgm_mute;           /* BGM オフ (効果音は鳴る) */
+u8 btn_swap;           /* A/B 入れ替え (設定はセーブされる) */
 
 /* ベース用波形 (32 サンプル, 4bit): 丸みのあるノコギリ波 */
 static const u32 bass_wave[4] = {0x89ABCDEF, 0xFEDCBA98, 0x77665544, 0x33221100};

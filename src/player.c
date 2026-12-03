@@ -198,7 +198,7 @@ static void apply_horizontal_input(int acc, int max) {
 }
 
 static void apply_gravity(void) {
-    int g = (player.b.vy < 0 && key_down(KEY_A)) ? GRAV_HOLD : GRAV;
+    int g = (player.b.vy < 0 && key_down(KEY_JUMP)) ? GRAV_HOLD : GRAV;
     player.b.vy += g;
     if (player.b.vy > MAX_FALL) player.b.vy = MAX_FALL;
 }
@@ -277,7 +277,7 @@ void player_update(void) {
     }
 
     /* ジャンプ入力バッファ / コヨーテタイム */
-    if (key_hit(KEY_A)) p->jump_buf = JUMP_BUF;
+    if (key_hit(KEY_JUMP)) p->jump_buf = JUMP_BUF;
     else if (p->jump_buf) p->jump_buf--;
     if (p->b.on_ground) {
         p->coyote = COYOTE;
@@ -289,10 +289,10 @@ void player_update(void) {
 
     pwaves_update();
     /* チャージ: B を押し続けると溜まり、離すと斬撃波を放つ */
-    if (key_down(KEY_B) && p->state != PS_HURT) {
+    if (key_down(KEY_SLASH) && p->state != PS_HURT) {
         if (p->charge < 255) p->charge++;
         if (p->charge == CHARGE_FULL) sfx_play(SFX_CHARGE);
-    } else if (key_released(KEY_B)) {
+    } else if (key_released(KEY_SLASH)) {
         if (p->charge >= CHARGE_FULL && p->state != PS_HURT) {
             if (p->state != PS_ATTACK || p->atk_t > 4) {
                 start_attack(2);
@@ -321,8 +321,8 @@ void player_update(void) {
             }
         }
         if (p->jump_buf && p->coyote) do_jump();
-        if (key_released(KEY_A) && p->b.vy < -0x200) p->b.vy = -0x200;
-        if (key_hit(KEY_B)) {
+        if (key_released(KEY_JUMP) && p->b.vy < -0x200) p->b.vy = -0x200;
+        if (key_hit(KEY_SLASH)) {
             start_attack(p->b.on_ground ? 0 : 3);
         } else if (key_hit(KEY_R | KEY_L) && !p->dash_cd && (p->b.on_ground || !p->air_dash)) {
             start_dash();
@@ -333,7 +333,7 @@ void player_update(void) {
     case PS_ATTACK: {
         const AtkDef* a = &atk_defs[p->combo];
         p->atk_t++;
-        if (key_hit(KEY_B)) p->queued = 1;
+        if (key_hit(KEY_SLASH)) p->queued = 1;
         /* 摩擦で踏み込みを減速 */
         if (p->combo != 3) {
             if (p->b.vx > 0) p->b.vx = MAX(0, p->b.vx - 0x28);
@@ -370,7 +370,7 @@ void player_update(void) {
         }
         if (p->atk_t >= a->len) {
             p->state = PS_NORMAL;
-            if (p->combo == 3 && key_hit(KEY_B)) start_attack(3);
+            if (p->combo == 3 && key_hit(KEY_SLASH)) start_attack(3);
         }
         break;
     }
@@ -382,7 +382,7 @@ void player_update(void) {
             p->state = PS_NORMAL;
             p->b.vx = p->dir * RUN_MAX;
         }
-        if (key_hit(KEY_B)) {
+        if (key_hit(KEY_SLASH)) {
             /* 地上ならダッシュの勢いのまま突進斬り、空中なら回転斬り */
             p->b.vx = p->dir * RUN_MAX;
             start_attack(p->b.on_ground ? 4 : 3);
