@@ -72,6 +72,7 @@ typedef struct {
     uint32_t gold;
     uint32_t arena;
     uint32_t arenas_cleared;
+    uint32_t btn_swap;
 } DebugInfo;
 
 static void quiet_log(struct mLogger* l, int cat, enum mLogLevel level, const char* fmt, va_list args) {
@@ -608,7 +609,7 @@ int main(int argc, char** argv) {
         double rms_off = audio_end("pausebgm_off");
         check(rms_off < rms_on * 0.3, "BGM オフの間は音がほぼ鳴らない (棒立ちで効果音なし)");
         run(2, KSTART); run(6, 0);
-        run(2, KUP); run(4, 0); /* 先頭から上で最後の項目 (BGM) へ */
+        run(2, KUP); run(4, 0); run(2, KUP); run(4, 0); /* 先頭から上へ 2 回で BGM (最後は A/B) */
         run(2, KRIGHT); run(6, 0);
         read_debug(&d);
         check(d.bgm_mute == 0, "もう一度選ぶと BGM がオンに戻る");
@@ -629,14 +630,32 @@ int main(int argc, char** argv) {
         int hp_sel = d.hp;
         check(hp_sel == 6, "HARD (HP 6) で始まる");
         run(2, KSTART); run(6, 0);
-        run(2, KUP); run(4, 0);
+        run(2, KUP); run(4, 0); run(2, KUP); run(4, 0); /* 上へ 2 回で BGM */
         run(2, KA); run(6, 0);
         read_debug(&d);
         check(d.bgm_mute == 1, "ポーズで BGM をオフにした");
+        /* A/B 入れ替え (ポーズの最後の項目) */
+        run(2, KDOWN); run(4, 0);
+        run(2, KA); run(6, 0);
+        read_debug(&d);
+        screenshot("settings_pause_swap");
+        check(d.btn_swap == 1, "ポーズで A/B を入れ替えられる");
+        run(2, KSTART); run(20, 0);
+        for (int i = 0; i < 30; i++) { run(1, 0); read_debug(&d); if (d.on_ground) break; }
+        run(2, KB); run(4, KB);
+        read_debug(&d);
+        check(d.vy < 0, "入れ替え後は B でジャンプする");
+        run(40, 0);
         core->reset(core);
         run(120, 0);
         read_debug(&d);
+        screenshot("settings_title_swap");
         check(d.state == GS_TITLE && d.bgm_mute == 1, "リセット後も BGM オフが保たれる");
+        check(d.btn_swap == 1, "リセット後も A/B 入れ替えが保たれる");
+        /* タイトルの SELECT でも切り替えられる */
+        run(2, KSEL); run(6, 0);
+        read_debug(&d);
+        check(d.btn_swap == 0, "タイトルの SELECT で A/B 入れ替えを戻せる");
         run(2, KSTART);
         run(40, 0);
         wait_state(GS_PLAY, 400);

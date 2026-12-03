@@ -43,7 +43,7 @@ static u16 demo_prev_ai;
 /* デモ用の簡易 AI: 右へ走って斬り、穴や壁の手前で跳ぶ */
 static u16 demo_keys(void) {
     u16 k = KEY_RIGHT;
-    if ((game.frame % 14) < 2) k |= KEY_B;
+    if ((game.frame % 14) < 2) k |= KEY_SLASH;
     int feet = FROM_FP(player.b.y) + player.b.h;
     int fx = FROM_FP(player.b.x) + player.b.w + 4;
     if (player.b.on_ground && !demo_jump) {
@@ -53,7 +53,7 @@ static u16 demo_keys(void) {
     }
     if (demo_jump) {
         demo_jump--;
-        if (demo_jump < 21) k |= KEY_A;
+        if (demo_jump < 21) k |= KEY_JUMP;
     }
     return k;
 }
@@ -92,6 +92,15 @@ void demo_input(void) {
     else if (game.demo) text_put_center(2, "         ", BGPAL_HUD);
 }
 
+/* 操作説明の行 (A/B 入れ替えに合わせて書き換える) */
+static void title_draw_controls(void) {
+    char buf[30] = "B:SLASH  A:JUMP  R:DASH";
+    buf[0] = BTN_SLASH_CH;
+    buf[9] = BTN_JUMP_CH;
+    text_put_center(19, buf, BGPAL_HUD_C);
+    text_put(0, 0, btn_swap ? "SELECT:A/B SWAP" : "SELECT:A/B     ", btn_swap ? BGPAL_HUD_Y : BGPAL_HUD);
+}
+
 void title_update(void) {
     u32 t = game.state_t;
     if (t > DEMO_IDLE && sound_sel < 0) { /* 試聴中はデモを始めない */
@@ -107,31 +116,42 @@ void title_update(void) {
         u16* m = SCREENBLOCK(SBB_HUD);
         for (int y = 0; y < 6; y++)
             for (int x = 0; x < 30; x++) m[(y + 1) * 32 + x] = logo_map[y * 30 + x];
+        /*
+         * 画面の行割り (30x20 文字):
+         *   0 ビルド番号 / 1-6 ロゴ / 8 副題 / 10 難易度 / 11-12 ステージ選択と記録
+         *   14 PRESS START / 16 ハイスコア / 17 サウンドテスト / 19 操作 (A/B 入れ替えに追従)
+         */
+        text_put(16, 0, "BUILD " GAME_VERSION, BGPAL_HUD);
         text_put_center(8, "- ROBOT BLADE ACTION -", BGPAL_HUD_C);
         if (save_hiscore) {
-            text_put(1, 15, "HI", BGPAL_HUD_C);
-            text_num(4, 15, save_hiscore, 7, BGPAL_HUD);
-            text_put(13, 15, "CHAIN", BGPAL_HUD_C);
-            text_num(19, 15, save_best_chain, 3, BGPAL_HUD);
+            text_put(1, 16, "HI", BGPAL_HUD_C);
+            text_num(4, 16, save_hiscore, 7, BGPAL_HUD);
+            text_put(12, 16, "CHAIN", BGPAL_HUD_C);
+            text_num(18, 16, save_best_chain, 3, BGPAL_HUD);
             if (save_clear_diff) {
                 /* クリアした難易度: CLR ENH (未クリアの難易度は -) */
-                text_put(23, 15, "CLR", BGPAL_HUD_Y);
+                text_put(22, 16, "CLR", BGPAL_HUD_Y);
                 for (int i = 0; i < 3; i++) {
                     int on = save_clear_diff & (1 << i);
                     char one[2] = {on ? "ENH"[i] : '-', 0};
-                    text_put(27 + i, 15, one, on ? BGPAL_HUD_Y : BGPAL_HUD);
+                    text_put(26 + i, 16, one, on ? BGPAL_HUD_Y : BGPAL_HUD);
                 }
             } else if (save_cleared) {
-                text_put(23, 15, "* CLEAR", BGPAL_HUD_Y);
+                text_put(22, 16, "* CLEAR", BGPAL_HUD_Y);
             }
         }
-        text_put_center(17, "B:SLASH  A:JUMP  R:DASH", BGPAL_HUD_C);
-        text_put_center(19, "(C) 2026 STEEL CHAIN PROJECT", BGPAL_HUD);
-        text_put(17, 18, "BUILD " GAME_VERSION, BGPAL_HUD_C);
+        title_draw_controls();
+    }
+    /* SELECT: A/B (ジャンプと斬り) の入れ替え。設定はセーブする */
+    if (t > 1 && key_hit(KEY_SELECT)) {
+        btn_swap = !btn_swap;
+        save_settings();
+        title_draw_controls();
+        sfx_play(SFX_SELECT);
     }
     /* 難易度選択 (左右で切り替え) */
-    if (key_hit(KEY_LEFT | KEY_RIGHT | KEY_SELECT)) {
-        /* 0=EASY 1=NORMAL 2=HARD: 左で易しく、右/SELECT で難しく (端で折り返し) */
+    if (key_hit(KEY_LEFT | KEY_RIGHT)) {
+        /* 0=EASY 1=NORMAL 2=HARD: 左で易しく、右で難しく (端で折り返し) */
         int d = game.easy ? 0 : game.hard ? 2 : 1;
         d = (d + (key_hit(KEY_LEFT) ? 2 : 1)) % 3;
         game.easy = (u8)(d == 0);
@@ -165,40 +185,37 @@ void title_update(void) {
                 for (; nm[i] && i < 12; i++) buf[11 + i] = nm[i];
                 for (; i < 12; i++) buf[11 + i] = ' ';
             }
-            text_put(4, 14, buf, sound_sel >= 0 ? BGPAL_HUD_Y : BGPAL_HUD_C);
+            text_put(4, 17, buf, sound_sel >= 0 ? BGPAL_HUD_Y : BGPAL_HUD_C);
         }
         text_put_center(10, game.easy ? "<  EASY   >" : game.hard ? "<  HARD   >" : "<  NORMAL >",
                         game.easy ? BGPAL_HUD_C : game.hard ? BGPAL_HUD_Y : BGPAL_HUD);
         if (save_reached > 0 || save_rank[0] || save_best_time[0] || save_chips[0]) {
             /* 開始ステージと、そのステージの最高ランク */
-            char buf[24] = "STAGE 1 ^v BEST -";
+            char buf[24] = "STAGE 1 ^v  RANK -";
             buf[6] = (char)('1' + title_cursor);
             if (!save_reached) buf[8] = buf[9] = ' ';
-            if (save_rank[title_cursor]) buf[16] = "CBAS"[save_rank[title_cursor] - 1];
+            if (save_rank[title_cursor]) buf[17] = "CBAS"[save_rank[title_cursor] - 1];
             text_put_center(11, buf, title_cursor ? BGPAL_HUD_Y : BGPAL_HUD);
-            /* そのステージのベストタイム */
-            if (save_best_time[title_cursor]) {
-                text_put(6, 12, "TIME", BGPAL_HUD_C);
-                text_time(11, 12, save_best_time[title_cursor], BGPAL_HUD);
-            } else {
-                text_put(6, 12, "          ", BGPAL_HUD);
-            }
-            /* そのステージで集めたデータチップ */
+            /* そのステージのベストタイムと集めたデータチップ: TIME 01:23  CHIP 2/3 */
             {
                 const LevelDef* ld = &levels[title_cursor];
                 int total = 0;
                 for (int i = 0; i < ld->nobjs; i++) total += ld->objs[i].type == OBJ_CHIP;
+                /* 20 文字を中央 (列 5-24) に: 左右の自機にかからない */
+                text_put(5, 12, "TIME --:--", BGPAL_HUD_C);
+                if (save_best_time[title_cursor]) text_time(10, 12, save_best_time[title_cursor], BGPAL_HUD);
                 char cb[10] = "CHIP 0/0";
                 cb[5] = (char)('0' + chip_count(save_chips[title_cursor]));
                 cb[7] = (char)('0' + total);
                 text_put(17, 12, cb, chip_count(save_chips[title_cursor]) >= total ? BGPAL_HUD_Y : BGPAL_HUD);
             }
         }
-        text_put_center(13, (t >> 5) & 1 ? "PRESS START" : "           ", BGPAL_HUD_Y);
+        text_put_center(14, (t >> 5) & 1 ? "PRESS START" : "           ", BGPAL_HUD_Y);
     }
     oam_begin();
-    oam_put(SPR_PLAYER_IDLE0 + ((t >> 5) & 1), 14, 74, 0, chips_all_collected() ? OBJPAL_GOLD : OBJPAL_NORMAL, 0);
-    oam_put(SPR_PLAYER_IDLE0 + ((t >> 5) & 1), 194, 74, 1, OBJPAL_GHOST, 0);
+    /* 左右の自機はメニュー (列 6-23) にかからない位置に置く */
+    oam_put(SPR_PLAYER_IDLE0 + ((t >> 5) & 1), 4, 74, 0, chips_all_collected() ? OBJPAL_GOLD : OBJPAL_NORMAL, 0);
+    oam_put(SPR_PLAYER_IDLE0 + ((t >> 5) & 1), 204, 74, 1, OBJPAL_GHOST, 0);
     if (t > 20 && key_hit(KEY_START | KEY_A)) {
         sfx_play(SFX_SELECT);
         game.stage = (u8)title_cursor;

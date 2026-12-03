@@ -98,9 +98,10 @@ void ending_update(void) {
             for (int s = 0; s < LEVEL_COUNT; s++)
                 for (int i = 0; i < levels[s].nobjs; i++) total += levels[s].objs[i].type == OBJ_CHIP;
             text_put(6, 12, "DATA CHIPS", BGPAL_HUD_C);
-            text_num(18, 12, game.run_chips, 2, game.run_chips >= total ? BGPAL_HUD_Y : BGPAL_HUD);
-            text_put(20, 12, "/", BGPAL_HUD);
-            text_num(21, 12, (u32)total, 2, BGPAL_HUD);
+            /* 他の行と右端 (列 23) をそろえる */
+            text_num(19, 12, game.run_chips, 2, game.run_chips >= total ? BGPAL_HUD_Y : BGPAL_HUD);
+            text_put(21, 12, "/", BGPAL_HUD);
+            text_num(22, 12, (u32)total, 2, BGPAL_HUD);
             g_debug.run_chips = game.run_chips | ((u32)total << 8);
         }
         text_put(6, 13, "DIFFICULTY", BGPAL_HUD_C);
@@ -110,7 +111,7 @@ void ending_update(void) {
         for (int i = 0; i < 5; i++) {
             int r = game.run_rank[i];
             char c[2] = {r ? "CBAS"[r - 1] : '-', 0};
-            text_put(14 + i * 2, 15, c, r >= 3 ? BGPAL_HUD_Y : BGPAL_HUD);
+            text_put(15 + i * 2, 15, c, r >= 3 ? BGPAL_HUD_Y : BGPAL_HUD);
         }
         text_put_center(19, "THANK YOU FOR PLAYING", BGPAL_HUD_Y);
     }
